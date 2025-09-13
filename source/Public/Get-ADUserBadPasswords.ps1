@@ -16,7 +16,6 @@
 .NOTES
     General notes
 #>
-import-module ActiveDirectory
 Function Get-ADUserBadPasswords {
     [CmdletBinding(
         DefaultParameterSetName = 'All'
