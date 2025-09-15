@@ -28,19 +28,21 @@ function Get-ADBitlockerRecoveryPwd {
     # Retrieve the distinguished name of the computer object
     $computerDN = (Get-ADComputer -Identity $ComputerName).DistinguishedName
 
-    # Query Active Directory for BitLocker recovery information
-    $splatParams = @{
-        Filter     = { objectClass -eq 'msFVE-RecoveryInformation' }
-        SearchBase = $computerDN
-        Properties = 'whenCreated', 'msFVE-RecoveryPassword', 'ObjectGUID', 'CN'
+    if ($computerDN) {
+        # Query Active Directory for BitLocker recovery information
+        $splatParams = @{
+            Filter     = { objectClass -eq 'msFVE-RecoveryInformation' }
+            SearchBase = $computerDN
+            Properties = 'whenCreated', 'msFVE-RecoveryPassword', 'ObjectGUID', 'CN'
+        }
+        $recoveryInfo = Get-ADObject @splatParams
     }
-    $recoveryInfo = Get-ADObject @splatParams
 
     if ($recoveryInfo) {
         # Output the recovery password if found
         $recoveryInfo | ForEach-Object {
             [PSCustomObject]@{
-                PasswordID       = Get-BitlockerGuidFromString $_.CN
+                PasswordID       = Get-BitlockerGuidFromString $_.CN #removes the prefix and brackets
                 RecoveryPassword = $_.'msFVE-RecoveryPassword'
                 WhenCreated      = $_.whenCreated
             }
