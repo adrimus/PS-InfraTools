@@ -59,20 +59,21 @@ Function Get-ADUserBadPasswords {
         $events = Get-WinEvent -ComputerName $DomainController -FilterHashtable $filterHt
     }
     Process {
-        if ($PSCmdlet.ParameterSetName -eq 'ByUser'){
+        if ($PSBoundParameters.ContainsKey('Identity')){
             $user = Get-ADUser $Identity
             # Filter for the user
             $output = $events | Where-Object {$_.Properties[5].Value -eq $user.SamAccountName}
         } else {
+            Write-Verbose "No User specified, returning all bad password attempts"
             $output = $events
         }
-        foreach ($event in $output){
+        foreach ($record in $output){
             [pscustomobject]@{
-                TargetAccount = $event.properties.Value[5]
-                LogonType = $LogonType["$($event.properties.Value[10])"]
-                CallingComputer = $event.Properties.Value[13]
-                IPAddress = $event.Properties.Value[19]
-                TimeStamp = $event.TimeCreated
+                TargetAccount = $record.properties.Value[5]
+                LogonType = $LogonType["$($record.properties.Value[10])"]
+                CallingComputer = $record.Properties.Value[13]
+                IPAddress = $record.Properties.Value[19]
+                TimeStamp = $record.TimeCreated
             }
         }
     }
