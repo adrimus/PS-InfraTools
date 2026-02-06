@@ -36,6 +36,17 @@ Describe "Format-IPAddressRange" -Tags Unit {
             $result | Should -Be '168.195.0.0/22'
         }
 
+        It "Requires sufficiently large subnet for short host range" {
+            # Range 192.168.0.7-9 spans hosts 7..9; smallest containing network is /28 (0..15)
+            $result = "192.168.0.7-9" | Format-IPAddressRange
+            $result | Should -Be '192.168.0.0/28'
+        }
+
+        it "Handles input with multiple IP-like patterns, extracting the rightmost valid one" {
+            $result = "Start 	192.168.250.115-200" | Format-IPAddressRange
+            $result | Should -Be '192.168.250.0/23'
+        }
+
         It "Extracts CIDR from noisy strings containing other text at start" {
             $result = "Ban 192.241.128.0/17" | Format-IPAddressRange
             $result | Should -Be '192.241.128.0/17'
@@ -78,6 +89,7 @@ Describe "Format-IPAddressRange" -Tags Unit {
                 $result | Should -Be $expected[$i]
             }
         }
+
 
     }
 

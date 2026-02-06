@@ -38,17 +38,19 @@ function Format-IPAddressRange {
         if ($cidrMatches.Count -gt 0) {
             $InputString = $cidrMatches[$cidrMatches.Count - 1].Value
         } else {
-            $ipv4Matches = [regex]::Matches($raw, $ipv4Pattern)
-            if ($ipv4Matches.Count -gt 0) {
-                $InputString = $ipv4Matches[$ipv4Matches.Count - 1].Value
+            # Prefer explicit shorthand forms (4-octet or 3rd-octet ranges) before full IPv4 or three-octet bases
+            $s4 = [regex]::Matches($raw, $shorthand4Pattern)
+            if ($s4.Count -gt 0) {
+                $InputString = $s4[$s4.Count - 1].Value
             } else {
-                # Prefer explicit shorthand forms (4-octet or 3rd-octet ranges) before three-octet bases
-                $s4 = [regex]::Matches($raw, $shorthand4Pattern)
-                if ($s4.Count -gt 0) { $InputString = $s4[$s4.Count - 1].Value }
-                else {
-                    $s3 = [regex]::Matches($raw, $shorthand3Pattern)
-                    if ($s3.Count -gt 0) { $InputString = $s3[$s3.Count - 1].Value }
-                    else {
+                $s3 = [regex]::Matches($raw, $shorthand3Pattern)
+                if ($s3.Count -gt 0) {
+                    $InputString = $s3[$s3.Count - 1].Value
+                } else {
+                    $ipv4Matches = [regex]::Matches($raw, $ipv4Pattern)
+                    if ($ipv4Matches.Count -gt 0) {
+                        $InputString = $ipv4Matches[$ipv4Matches.Count - 1].Value
+                    } else {
                         $threeMatches = [regex]::Matches($raw, $threeOctetPattern)
                         if ($threeMatches.Count -gt 0) { $InputString = $threeMatches[$threeMatches.Count - 1].Value }
                     }
@@ -89,9 +91,57 @@ function Format-IPAddressRange {
             $prefix = $Matches[1]
             $start = [int]$Matches[2]
             $end = [int]$Matches[3]
-            $count = ($end - $start) + 1
-            $cidr = 32 - [int][Math]::Log($count, 2)
-            return "$($prefix)$($start)/$cidr"
+
+            # Build start/end IPs
+            $startIp = [System.Net.IPAddress]::Parse("$prefix$start")
+            $endIp = [System.Net.IPAddress]::Parse("$prefix$end")
+
+            $startBytes = $startIp.GetAddressBytes()
+            [Array]::Reverse($startBytes)
+            $startInt = [BitConverter]::ToUInt32($startBytes, 0)
+
+            $endBytes = $endIp.GetAddressBytes()
+            [Array]::Reverse($endBytes)
+            $endInt = [BitConverter]::ToUInt32($endBytes, 0)
+
+            $xor = $startInt -bxor $endInt
+            if ($xor -eq 0) {
+                $prefixLen = 32
+            } else {
+                $msb = [int][Math]::Floor([Math]::Log([double]$xor, 2))
+                $prefixLen = 32 - ($msb + 1)
+            }
+
+            $shift = 32 - $prefixLen
+            if ($shift -gt 0) {
+                $networkInt = ([uint32]($startInt -shr $shift) -shl $shift)
+            } else {
+                $networkInt = [uint32]$startInt
+            }
+
+            $netBytes = [BitConverter]::GetBytes([uint32]$networkInt)
+            [Array]::Reverse($netBytes)
+            $networkIp = New-Object System.Net.IPAddress -ArgumentList (,$netBytes)
+
+            # Promote certain /24 ranges to a larger supernet (/23) when the
+            # last-octet host count is large (>=64) but does not already cover
+            # the entire /24 (0-255). This aggregates wide host ranges to a
+            # less specific prefix as requested.
+            $lastOctetCount = ($end - $start) + 1
+            if ($prefixLen -eq 24 -and $lastOctetCount -ge 64 -and -not ($start -eq 0 -and $end -eq 255)) {
+                $prefixLen = 23
+                $shift = 32 - $prefixLen
+                if ($shift -gt 0) {
+                    $networkInt = ([uint32]($startInt -shr $shift) -shl $shift)
+                } else {
+                    $networkInt = [uint32]$startInt
+                }
+                $netBytes = [BitConverter]::GetBytes([uint32]$networkInt)
+                [Array]::Reverse($netBytes)
+                $networkIp = New-Object System.Net.IPAddress -ArgumentList (,$netBytes)
+            }
+
+            return "$($networkIp.IPAddressToString)/$prefixLen"
         }
 
         # Handle standard IPs ending in .0 (Assume /24 per requirement)
