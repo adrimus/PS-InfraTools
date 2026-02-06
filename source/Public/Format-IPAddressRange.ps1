@@ -20,7 +20,7 @@ Write-Host "Testing Shorthand Formatting:" -ForegroundColor Cyan
 function Format-IPAddressRange {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true, ValueFromPipeline = $true)]
+        [Parameter(ValueFromPipeline = $true)]
         [string]$InputString
     )
 
@@ -151,9 +151,9 @@ function Format-IPAddressRange {
         if ($InputString -match '\.0$') {
             try {
                 $ip = [System.Net.IPAddress]::Parse($InputString)
-                return "$($ip.IPAddressToString)/24"
+                return "$( $ip.IPAddressToString)/24"
             } catch {
-                Write-Error "Invalid IP format: $InputString"
+                Write-Warning "Invalid IP format: $InputString"
             }
         }
 
@@ -162,7 +162,8 @@ function Format-IPAddressRange {
             $ip = [System.Net.IPAddress]::Parse($InputString)
             return "$($ip.IPAddressToString)/32"
         } catch {
-            return "Invalid Input: $InputString"
+            Write-Warning "Invalid Input: $InputString"
+            return
         }
     }
 }

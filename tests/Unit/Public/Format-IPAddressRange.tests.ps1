@@ -59,7 +59,7 @@ Describe "Format-IPAddressRange" -Tags Unit {
 
         It "Returns an invalid input message for non-IP strings" {
             $result = "notanip" | Format-IPAddressRange
-            $result | Should -Be 'Invalid Input: notanip'
+            $result | Should -BeNullOrEmpty
         }
 
         It "Processes list of addresses from a text file" {
@@ -82,8 +82,7 @@ Describe "Format-IPAddressRange" -Tags Unit {
                 '168.195.0.0/22',
                 '79.124.40.0/24',
                 '192.241.128.0/17',
-                '221.159.119.0/24',
-                'Invalid Input: notanip'
+                '221.159.119.0/24'
             )
 
             # Pass each line through the function, collect non-empty results for comparison
