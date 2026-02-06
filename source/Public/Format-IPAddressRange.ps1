@@ -25,7 +25,10 @@ function Format-IPAddressRange {
     )
 
     process {
-        $raw = $InputString.Trim()
+        $raw = $InputString
+        # If input is null/empty or only whitespace, ignore it (no output)
+        if ([string]::IsNullOrWhiteSpace($raw)) { return }
+        $raw = $raw.Trim()
 
         # Extract the rightmost CIDR, IPv4 or shorthand match from noisy input
         $cidrPattern = '\b\d{1,3}(?:\.\d{1,3}){3}/\d{1,2}\b'

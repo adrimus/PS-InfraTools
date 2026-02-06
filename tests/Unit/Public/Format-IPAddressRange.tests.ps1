@@ -68,13 +68,15 @@ Describe "Format-IPAddressRange" -Tags Unit {
             $linesToWrite = @(
                 '168.195.0-3',
                 '79.124.40.0',
+                ' ',
                 '192.241.128.0/17',
                 '221.159.119 Korea Scanner',
                 'notanip'
             )
             Set-Content -Path $tdFile -Value $linesToWrite -Force
 
-            $lines = Get-Content -Path $tdFile -ErrorAction Stop | Where-Object { $_ -ne '' }
+            # Read raw lines (including whitespace-only); function should ignore whitespace-only inputs
+            $lines = Get-Content -Path $tdFile -ErrorAction Stop
 
             $expected = @(
                 '168.195.0.0/22',
@@ -84,10 +86,9 @@ Describe "Format-IPAddressRange" -Tags Unit {
                 'Invalid Input: notanip'
             )
 
-            for ($i = 0; $i -lt $lines.Count; $i++) {
-                $result = $lines[$i] | Format-IPAddressRange
-                $result | Should -Be $expected[$i]
-            }
+            # Pass each line through the function, collect non-empty results for comparison
+            $results = foreach ($l in $lines) { $out = $l | Format-IPAddressRange; if ($out -ne $null -and $out -ne '') { $out } }
+            $results | Should -Be $expected
         }
 
 
